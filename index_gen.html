@@ -1,0 +1,1696 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=no, viewport-fit=cover">
+    <title>Noname</title>
+    <script src="telegram-web-app.js"></script>
+    <script>
+        function tgInit() {
+            try {
+                if (window.Telegram && window.Telegram.WebApp) {
+                    const webapp = window.Telegram.WebApp;
+                    webapp.ready();
+                    webapp.expand();
+                    if (typeof webapp.requestFullscreen === 'function') {
+                        try { webapp.requestFullscreen(); } catch (err) {}
+                    }
+                    if (typeof webapp.disableVerticalSwipes === 'function') {
+                        try { webapp.disableVerticalSwipes(); } catch (err) {}
+                    }
+                }
+            } catch (e) {}
+        }
+        tgInit();
+        document.addEventListener('DOMContentLoaded', tgInit);
+        window.addEventListener('load', tgInit);
+        setTimeout(tgInit, 50);
+        setTimeout(tgInit, 200);
+        setTimeout(tgInit, 500);
+    </script>
+    <script src="tailwind.js"></script>
+    <script src="tgs-player.js" defer></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap');
+
+        * { box-sizing: border-box; }
+        :root { 
+            --tg-vh: 1vh; 
+            --safe-top: env(safe-area-inset-top, 0px);
+            --content-safe-top: 0px;
+            --bg-void: #07050D;
+            --violet-main: #8B5CF6;
+            --violet-bright: #A855F7;
+            --lilac-soft: #C084FC;
+            --cyan-cold: #38BDF8;
+        }
+        
+        html, body {
+            margin: 0; padding: 0;
+            width: 100%; height: 100%;
+            background-color: #07050D;
+            overflow: hidden; 
+        }
+
+        body { 
+            color: #ffffff; 
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background:
+                radial-gradient(ellipse 85% 55% at 18% 0%, rgba(124, 58, 237, 0.28) 0%, transparent 65%),
+                radial-gradient(ellipse 75% 55% at 88% 78%, rgba(168, 85, 247, 0.2) 0%, transparent 65%),
+                #07050D;
+        }
+
+        /* Атмосферные фиолетовые волны и свечение на фоне по референсу */
+        .ambient-glow {
+            position: fixed; top: 15%; left: -18%; transform: translateY(-25%);
+            width: 95vw; height: 95vw; 
+            background: radial-gradient(circle, rgba(139, 92, 246, 0.24) 0%, transparent 65%);
+            z-index: -1; pointer-events: none;
+            animation: pulse-glow 7s ease-in-out infinite alternate;
+        }
+
+        .ambient-glow-2 {
+            position: fixed; bottom: -10%; right: -15%;
+            width: 85vw; height: 85vw;
+            background: radial-gradient(circle, rgba(56, 189, 248, 0.12) 0%, transparent 65%);
+            z-index: -1; pointer-events: none;
+        }
+
+        .violet-wave {
+            position: fixed; top: 8%; left: -25%;
+            width: 150%; height: 280px;
+            border-radius: 45% 55% 40% 60%;
+            background: linear-gradient(90deg, transparent, rgba(139, 92, 246, 0.18), rgba(192, 132, 252, 0.12), rgba(56, 189, 248, 0.1), transparent);
+            filter: blur(26px);
+            transform: rotate(-12deg);
+            z-index: -1; pointer-events: none;
+        }
+
+        @keyframes pulse-glow {
+            0% { transform: translateY(-25%) scale(1); opacity: 0.72; }
+            100% { transform: translateY(-30%) scale(1.14); opacity: 1; }
+        }
+
+        .screen { display: none; height: 100%; flex-direction: column; position: absolute; inset: 0; }
+        .screen.active { display: flex; }
+
+        /* Поднято чуть выше, но безопасно ниже системных кнопок закрытия/сворачивания Telegram */
+        .header { 
+            display: flex; justify-content: space-between; align-items: center; 
+            padding-top: calc(var(--safe-top) + var(--content-safe-top) + 34px);
+            padding-left: 16px;
+            padding-right: 16px;
+            padding-bottom: 8px;
+            flex-shrink: 0;
+            position: relative; z-index: 10;
+        }
+
+        .header-right {
+            display: flex; align-items: center; gap: 8px; margin-left: auto;
+        }
+        
+        .content-area {
+            flex: 1; overflow-y: auto; padding: 2px 16px 24px 16px;
+            -webkit-overflow-scrolling: touch; position: relative; z-index: 1;
+            display: flex; flex-direction: column;
+        }
+
+        /* Переключатель По тексту / По шаблону (максимально скруглённые углы + glassmorphism) */
+        .mode-pill-switch {
+            position: relative;
+            display: flex;
+            width: 100%;
+            background: rgba(22, 17, 38, 0.72);
+            backdrop-filter: blur(18px);
+            -webkit-backdrop-filter: blur(18px);
+            border: 1px solid rgba(168, 85, 247, 0.28);
+            border-radius: 9999px;
+            padding: 4px;
+            margin-bottom: 12px;
+            box-shadow: inset 0 1px 2px rgba(255, 255, 255, 0.08), 0 6px 20px rgba(0, 0, 0, 0.35);
+        }
+
+        .mode-pill-thumb {
+            position: absolute;
+            top: 4px;
+            bottom: 4px;
+            left: 4px;
+            width: calc(50% - 4px);
+            border-radius: 9999px;
+            background: linear-gradient(135deg, #7C3AED 0%, #9333EA 55%, #A855F7 100%);
+            box-shadow: inset 0 1px 2px rgba(255, 255, 255, 0.35), 0 4px 16px rgba(139, 92, 246, 0.45);
+            transition: transform 0.36s cubic-bezier(0.22, 1.18, 0.36, 1);
+            z-index: 1;
+            pointer-events: none;
+        }
+
+        .mode-pill-switch[data-active="1"] .mode-pill-thumb {
+            transform: translateX(100%);
+        }
+
+        .mode-pill-btn {
+            flex: 1;
+            position: relative;
+            z-index: 2;
+            text-align: center;
+            padding: 9px 0;
+            font-size: 13px;
+            font-weight: 600;
+            color: rgba(255, 255, 255, 0.62);
+            cursor: pointer;
+            transition: color 0.25s ease;
+            user-select: none;
+            border-radius: 9999px;
+        }
+
+        .mode-pill-btn.active {
+            color: #FFFFFF;
+            font-weight: 700;
+        }
+
+        .glass-card { 
+            background: rgba(20, 16, 36, 0.78); 
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(168, 85, 247, 0.2); 
+            border-radius: 20px;
+            padding: 15px 16px; margin-bottom: 12px; 
+            box-shadow: 0 8px 26px rgba(0, 0, 0, 0.35);
+            -webkit-transform: translate3d(0, 0, 0); transform: translate3d(0, 0, 0);
+        }
+
+        /* ==============================================================
+           ANIMATED GRADIENT BORDER ДЛЯ ПОЛЯ ВВОДА ТЕКСТА (ТЗ)
+           ============================================================== */
+        @property --border-angle {
+            syntax: "<angle>";
+            inherits: true;
+            initial-value: 0deg;
+        }
+
+        @keyframes rotateBorderAngle {
+            0% { --border-angle: 0deg; }
+            100% { --border-angle: 360deg; }
+        }
+
+        .neon-prompt-shell {
+            position: relative;
+            border-radius: 20px;
+            padding: 1.5px;
+            margin-bottom: 12px;
+            background: conic-gradient(
+                from var(--border-angle),
+                #090710 0deg,
+                #120D1F 55deg,
+                #6D28D9 115deg,
+                #8B5CF6 155deg,
+                #C084FC 195deg,
+                #38BDF8 235deg,
+                #7C3AED 275deg,
+                #0B0814 325deg,
+                #090710 360deg
+            );
+            animation: rotateBorderAngle 4.8s linear infinite;
+            box-shadow:
+                0 0 18px rgba(139, 92, 246, 0.24),
+                0 0 32px rgba(56, 189, 248, 0.1);
+        }
+
+        .neon-prompt-shell::before {
+            content: "";
+            position: absolute;
+            inset: -2px;
+            border-radius: 22px;
+            background: conic-gradient(
+                from var(--border-angle),
+                transparent 0deg,
+                transparent 85deg,
+                rgba(139, 92, 246, 0.45) 150deg,
+                rgba(192, 132, 252, 0.45) 195deg,
+                rgba(56, 189, 248, 0.4) 235deg,
+                transparent 300deg,
+                transparent 360deg
+            );
+            filter: blur(10px);
+            z-index: -1;
+            pointer-events: none;
+            animation: rotateBorderAngle 4.8s linear infinite;
+        }
+
+        .neon-prompt-inner {
+            background: #0D0B14;
+            border-radius: 18.5px;
+            padding: 14px 16px;
+            position: relative;
+            z-index: 1;
+        }
+
+        textarea { 
+            width: 100%; background: transparent; border: none; color: #FFFFFF; 
+            resize: none; outline: none; font-size: 14.5px; font-weight: 400; min-height: 76px;
+            font-family: inherit;
+        }
+        textarea::placeholder { color: rgba(255, 255, 255, 0.45); font-weight: 300; }
+
+        .format-selector { display: flex; gap: 8px; width: 100%; }
+        .format-btn { 
+            flex: 1; background: rgba(24, 19, 42, 0.78); 
+            border: 1px solid rgba(255,255,255,0.08); 
+            border-radius: 16px;
+            padding: 11px 0; text-align: center; font-size: 13px; font-weight: 500; 
+            transition: 0.2s; cursor: pointer; color: rgba(255, 255, 255, 0.72);
+        }
+        .format-btn.active { 
+            background: linear-gradient(135deg, #7C3AED, #A855F7); 
+            color: white; font-weight: 600; border-color: rgba(255, 255, 255, 0.18);
+            box-shadow: 0 4px 16px rgba(139, 92, 246, 0.35);
+        }
+        .format-icon { display: block; margin: 0 auto 6px; border: 2px solid currentColor; border-radius: 4px; }
+
+        .upload-row { display: flex; gap: 12px; align-items: center; margin-top: 6px; flex-wrap: wrap; justify-content: center; }
+        .upload-btn {
+            width: 78px; height: 78px; border-radius: 20px; border: 1.5px dashed rgba(168, 85, 247, 0.55);
+            display: flex; align-items: center; justify-content: center; background: rgba(24, 19, 42, 0.55);
+            cursor: pointer; transition: 0.2s;
+        }
+        .upload-btn:active { transform: scale(0.95); }
+        .img-thumb {
+            width: 78px; height: 78px; border-radius: 20px; border: 1.5px solid rgba(168, 85, 247, 0.7);
+            position: relative; overflow: hidden; background: #000;
+        }
+        .img-thumb img { width: 100%; height: 100%; object-fit: cover; }
+        
+        .del-btn {
+            position: absolute; top: 4px; right: 4px; width: 22px; height: 22px;
+            border-radius: 9999px; display: flex; align-items: center; justify-content: center;
+            color: white; font-size: 10px; cursor: pointer; 
+            background: rgba(10, 8, 20, 0.9); border: 1px solid rgba(255,255,255,0.22);
+        }
+
+        .main-btn { 
+            width: 100%; font-size: 16px; font-weight: 600; 
+            border-radius: 9999px;
+            padding: 16px; text-align: center; transition: 0.2s; margin-top: 8px; margin-bottom: 12px;
+            background: linear-gradient(135deg, #7C3AED 0%, #9333EA 50%, #A855F7 100%); 
+            border: 1px solid rgba(255, 255, 255, 0.16); 
+            color: #ffffff;
+            box-shadow: inset 0 2px 6px rgba(255, 255, 255, 0.2), 0 6px 22px rgba(139, 92, 246, 0.45);
+            display: flex; align-items: center; justify-content: center; gap: 8px;
+            position: relative; z-index: 20; cursor: pointer;
+            -webkit-transform: translate3d(0, 0, 0); transform: translate3d(0, 0, 0);
+        }
+        .main-btn:active { 
+            transform: scale(0.97); 
+            box-shadow: 0 2px 10px rgba(139, 92, 246, 0.35);
+        }
+        
+        .secondary-btn {
+            width: 100%; font-size: 15px; font-weight: 500; 
+            border-radius: 9999px; padding: 15px 16px; 
+            text-align: center; transition: 0.2s; 
+            background: rgba(24, 19, 42, 0.88);
+            border: 1px solid rgba(168, 85, 247, 0.25); color: white; margin-bottom: 12px;
+            display: flex; justify-content: center; align-items: center; gap: 10px; cursor: pointer;
+            -webkit-transform: translate3d(0, 0, 0); transform: translate3d(0, 0, 0);
+        }
+        .secondary-btn:active { transform: scale(0.97); background: rgba(34, 27, 58, 0.95); }
+
+        .pay-option-btn {
+            width: 100%; font-size: 15px; font-weight: 500; 
+            border-radius: 20px; padding: 15px 16px; 
+            text-align: center; transition: all 0.22s ease; 
+            background: rgba(24, 19, 42, 0.88);
+            border: 1px solid rgba(168, 85, 247, 0.24); color: white; margin-bottom: 12px;
+            display: flex; justify-content: center; align-items: center; gap: 10px; cursor: pointer;
+            -webkit-transform: translate3d(0, 0, 0); transform: translate3d(0, 0, 0);
+        }
+        .pay-option-btn:active { transform: scale(0.97); }
+        .pay-option-btn.selected {
+            background: linear-gradient(135deg, #7C3AED, #A855F7);
+            border-color: rgba(255, 255, 255, 0.28);
+            color: #ffffff;
+            font-weight: 600;
+            box-shadow: 0 6px 20px rgba(139, 92, 246, 0.45);
+        }
+
+        .pay-method-icon {
+            width: 24px;
+            height: 24px;
+            border-radius: 7px;
+            object-fit: cover;
+            flex-shrink: 0;
+        }
+
+        .balance-badge { 
+            height: 42px;
+            background: rgba(24, 19, 42, 0.88); 
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(168, 85, 247, 0.3); padding: 0 13px; border-radius: 9999px; 
+            font-size: 14px; font-weight: 700; display: flex; align-items: center; gap: 6px; 
+            cursor: pointer; transition: 0.2s;
+            -webkit-transform: translate3d(0, 0, 0); transform: translate3d(0, 0, 0);
+        }
+        .balance-badge:active { transform: scale(0.94); background: rgba(34, 27, 58, 0.95); }
+        
+        .icon-btn { 
+            width: 42px; height: 42px; border-radius: 9999px; 
+            background: rgba(24, 19, 42, 0.88); border: 1px solid rgba(168, 85, 247, 0.3); 
+            display: flex; align-items: center; justify-content: center; cursor: pointer; transition: 0.2s; flex-shrink: 0;
+            -webkit-transform: translate3d(0, 0, 0); transform: translate3d(0, 0, 0);
+        }
+        .icon-btn:active { transform: scale(0.9); background: rgba(34, 27, 58, 0.95); }
+        .icon-btn img, .icon-btn svg { width: 19px; height: 19px; filter: brightness(0) invert(1); stroke: white; }
+
+        /* Карточки шаблонов */
+        .tpl-card {
+            display: flex;
+            align-items: center;
+            gap: 13px;
+            background: rgba(20, 16, 36, 0.84);
+            backdrop-filter: blur(14px);
+            border: 1px solid rgba(168, 85, 247, 0.24);
+            border-radius: 20px;
+            padding: 12px;
+            margin-bottom: 11px;
+            cursor: pointer;
+            transition: transform 0.2s, border-color 0.2s;
+        }
+        .tpl-card:active { transform: scale(0.98); }
+        .tpl-avatar {
+            width: 62px; height: 62px; border-radius: 15px;
+            object-fit: cover; flex-shrink: 0;
+            border: 1px solid rgba(168, 85, 247, 0.45);
+            background: #120E20;
+        }
+        .tpl-info { flex: 1; min-width: 0; }
+        .tpl-title { font-size: 14px; font-weight: 700; color: #FFFFFF; margin-bottom: 3px; line-height: 1.25; }
+        .tpl-desc {
+            font-size: 11.5px; color: rgba(255, 255, 255, 0.62);
+            display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.35;
+        }
+
+        .tpl-banner {
+            width: 100%; border-radius: 20px; overflow: hidden;
+            border: 1px solid rgba(168, 85, 247, 0.35);
+            background: rgba(20, 16, 36, 0.88);
+            margin-bottom: 12px;
+        }
+        .tpl-banner img { width: 100%; max-height: 210px; object-fit: cover; display: block; }
+
+        .profile-avatar {
+            width: 68px; height: 68px; border-radius: 22px;
+            background: linear-gradient(135deg, #7C3AED, #A855F7);
+            display: flex; align-items: center; justify-content: center;
+            font-size: 26px; font-weight: 700; color: white;
+            overflow: hidden; border: 2px solid rgba(192, 132, 252, 0.55);
+            box-shadow: 0 6px 22px rgba(139, 92, 246, 0.35);
+            flex-shrink: 0;
+            position: relative;
+        }
+        .profile-avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+        .id-rectangle {
+            background: rgba(10, 8, 20, 0.9);
+            border: 1px solid rgba(168, 85, 247, 0.4);
+            border-radius: 16px;
+            padding: 12px 14px;
+            display: flex; align-items: center; justify-content: space-between; gap: 10px;
+        }
+
+        .copy-icon-btn {
+            width: 34px; height: 34px; border-radius: 9999px;
+            background: rgba(139, 92, 246, 0.22);
+            border: 1px solid rgba(168, 85, 247, 0.45);
+            display: flex; align-items: center; justify-content: center;
+            cursor: pointer; transition: 0.2s; flex-shrink: 0;
+        }
+        .copy-icon-btn:active { transform: scale(0.9); background: rgba(139, 92, 246, 0.38); }
+
+        #loading-placeholder {
+            position: relative; overflow: hidden;
+            background: rgba(18, 14, 32, 0.72); border: 1px solid rgba(168, 85, 247, 0.45);
+            border-radius: 20px; transition: aspect-ratio 0.5s ease;
+            -webkit-transform: translate3d(0, 0, 0); transform: translate3d(0, 0, 0);
+        }
+        .matrix-bg {
+            position: absolute; inset: 0;
+            background-image: radial-gradient(rgba(168, 85, 247, 0.28) 2px, transparent 2px);
+            background-size: 16px 16px;
+            -webkit-mask-image: linear-gradient(135deg, rgba(0,0,0,0.05) 30%, rgba(0,0,0,1) 50%, rgba(0,0,0,0.05) 70%);
+            -webkit-mask-size: 300% 300%;
+            animation: wave-mask 2.5s ease-in-out infinite;
+        }
+        @keyframes wave-mask {
+            0% { -webkit-mask-position: 100% 100%; }
+            100% { -webkit-mask-position: 0% 0%; }
+        }
+
+        .history-item { 
+            display: flex; gap: 12px; 
+            background: rgba(20, 16, 36, 0.82); 
+            padding: 12px; border-radius: 18px; margin-bottom: 12px; align-items: center; 
+            border: 1px solid rgba(168, 85, 247, 0.18);
+            -webkit-transform: translate3d(0, 0, 0); transform: translate3d(0, 0, 0);
+        }
+        .history-img { width: 60px; height: 60px; border-radius: 14px; object-fit: cover; flex-shrink: 0; }
+        .history-info { flex: 1; min-width: 0; display: flex; flex-direction: column; overflow: hidden; }
+        .history-prompt { 
+            font-size: 13px; font-weight: 300; color: rgba(255,255,255,0.82); 
+            white-space: nowrap; text-overflow: ellipsis; overflow: hidden; max-width: 100%; display: block;
+            margin-top: 4px;
+        }
+
+        #result-prompt-text {
+            font-size: 13px; font-weight: 300; color: rgba(255,255,255,0.85); 
+            white-space: normal; word-wrap: break-word; line-height: 1.4;
+        }
+
+        #image-modal { position: fixed; inset: 0; background: #000; z-index: 50; display: none; flex-direction: column; overflow: hidden; }
+        .modal-header { 
+            position: absolute; top: 0; width: 100%; 
+            padding-top: calc(var(--safe-top) + var(--content-safe-top) + 34px);
+            padding-left: 16px; padding-right: 16px; padding-bottom: 16px;
+            display: flex; justify-content: space-between; z-index: 60; 
+            background: linear-gradient(to bottom, rgba(0,0,0,0.75), transparent); 
+        }
+        .zoom-container { width: 100%; height: 100%; overflow: hidden; display: flex; align-items: center; justify-content: center; touch-action: none; }
+        
+        .liquid-toast {
+            position: fixed; bottom: -100px; left: 50%; transform: translateX(-50%);
+            background: rgba(20, 16, 36, 0.96);
+            border: 1px solid rgba(168, 85, 247, 0.45); color: white;
+            padding: 12px 24px; border-radius: 9999px; font-weight: 500; font-size: 13px;
+            transition: all 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            z-index: 9999; text-align: center; box-shadow: 0 10px 30px rgba(139, 92, 246, 0.3);
+            opacity: 0; pointer-events: none;
+            -webkit-transform: translate3d(-50%, 0, 0); transform: translate3d(-50%, 0, 0);
+        }
+        .liquid-toast.show { bottom: 40px; opacity: 1; }
+        .badge-4k { font-size: 9px; background: linear-gradient(90deg, #7C3AED, #A855F7); color: white; padding: 2px 7px; border-radius: 9999px; font-weight: bold; position: absolute; top: 8px; right: 8px; }
+        
+        #result-prompt-box { display: none; }
+
+        .pay-modal-backdrop {
+            position: fixed;
+            inset: 0;
+            background: rgba(5, 3, 10, 0.82);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            z-index: 8000;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            opacity: 0;
+            transition: opacity 0.25s ease;
+        }
+        .pay-modal-backdrop.active {
+            display: flex;
+            opacity: 1;
+        }
+        .pay-modal-rect {
+            width: 100%;
+            max-width: 360px;
+            background: #140F24;
+            border: 1px solid rgba(168, 85, 247, 0.4);
+            border-radius: 24px;
+            padding: 22px 20px 18px 20px;
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.7), 0 0 35px rgba(139, 92, 246, 0.25);
+            transform: scale(0.95);
+            transition: transform 0.25s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+        .pay-modal-backdrop.active .pay-modal-rect {
+            transform: scale(1);
+        }
+    </style>
+</head>
+<body>
+    <div class="ambient-glow"></div>
+    <div class="ambient-glow-2"></div>
+    <div class="violet-wave"></div>
+    <div id="toast-msg" class="liquid-toast">Уведомление</div>
+
+    <!-- МОДАЛЬНОЕ ОКНО ПОДТВЕРЖДЕНИЯ СПОСОБА ОПЛАТЫ -->
+    <div id="pay-confirm-modal" class="pay-modal-backdrop" onclick="closePayConfirmModal(event)">
+        <div class="pay-modal-rect" onclick="event.stopPropagation()">
+            <div class="flex items-center gap-3 mb-3">
+                <img id="pay-modal-icon" src="/sbp.png" alt="" class="w-8 h-8 rounded-lg object-cover">
+                <h3 id="pay-modal-title" class="text-base font-bold text-white leading-tight">Пополнение баланса</h3>
+            </div>
+            <p id="pay-modal-desc" class="text-[13px] text-white/80 leading-relaxed font-light mb-5"></p>
+            <div class="flex gap-2.5">
+                <button onclick="closePayConfirmModal()" class="flex-1 py-3 rounded-full bg-white/5 border border-white/10 text-sm font-medium text-white/80 active:scale-97 transition-transform cursor-pointer">
+                    Отмена
+                </button>
+                <button id="pay-modal-confirm-btn" onclick="confirmSelectedPayment()" class="flex-1 py-3 rounded-full bg-gradient-to-r from-[#7C3AED] to-[#A855F7] text-sm font-semibold text-white shadow-[0_4px_15px_rgba(139,92,246,0.45)] active:scale-97 transition-transform cursor-pointer">
+                    Перейти
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ЭКРАН 1: СОЗДАНИЕ -->
+    <div id="screen-create" class="screen active">
+        <div class="header">
+            <div class="icon-btn" onclick="switchScreen('screen-history'); loadHistory();" title="История">
+                <img src="clock-2.png" alt="History" onerror="this.style.display='none'; this.parentElement.innerHTML='🕒';">
+            </div>
+            <div class="header-right">
+                <div class="balance-badge" onclick="openTopupScreen('screen-create')" title="Пополнить баланс">
+                    <tgs-player autoplay loop mode="normal" src="token.tgs" style="width: 18px; height: 18px;"></tgs-player>
+                    <span id="token-balance">--</span>
+                    <span style="color: #C084FC; font-weight: 700; margin-left: 2px;">+</span>
+                </div>
+                <div class="icon-btn" onclick="openProfileScreen('screen-create')" title="Профиль">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="filter: none;">
+                        <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+                        <circle cx="12" cy="7" r="4"></circle>
+                    </svg>
+                </div>
+            </div>
+        </div>
+
+        <div class="content-area" style="padding-bottom: 96px;">
+            <!-- Выбор режима: По тексту / По шаблону (под балансом и профилем, максимально скруглённый glassmorphism) -->
+            <div class="mode-pill-switch" id="source-mode-switch" data-active="0">
+                <div class="mode-pill-thumb"></div>
+                <div class="mode-pill-btn active" id="tab-text-btn" onclick="setSourceMode('text')">
+                    По тексту
+                </div>
+                <div class="mode-pill-btn" id="tab-tpl-btn" onclick="setSourceMode('template')">
+                    По шаблону
+                </div>
+            </div>
+
+            <!-- РЕЖИМ 1: ПО ТЕКСТУ -->
+            <div id="text-mode-container" class="flex-1 flex flex-col">
+                <div class="mb-3.5 flex flex-col items-center text-center">
+                    <h2 class="mb-1 text-[14.5px] font-medium text-white opacity-90">Исходная фотография</h2>
+                    <div class="text-[11px] text-white/50 mb-1.5 font-light">Добавить селфи для переноса лица (Макс. 3)</div>
+                    
+                    <div class="upload-row w-full justify-center" id="upload-row">
+                        <div id="add-photo-btn" class="upload-btn" onclick="document.getElementById('file-input').click()">
+                            <img src="/camera.png" class="w-8 h-8 opacity-80" alt="Add Photo" style="filter: brightness(0) invert(1);" onerror="this.style.display='none'">
+                        </div>
+                    </div>
+                    <input type="file" id="file-input" accept="image/*" multiple style="display:none" onchange="previewImage(event, false)">
+                </div>
+
+                <!-- Поле ввода с анимированным неоновым свечением по всему контуру (Animated Gradient Border) -->
+                <div class="neon-prompt-shell">
+                    <div class="neon-prompt-inner">
+                        <h2 class="mb-1.5 text-[14.5px] font-medium text-white opacity-90">Что будем создавать?</h2>
+                        <div class="relative w-full">
+                            <textarea id="prompt-input" class="pr-8" placeholder="Например: реалистичная фотография меня в чёрном костюме на фоне ночного города..."></textarea>
+                            
+                            <div id="clear-prompt-btn" style="display: none; position: absolute; top: 0; right: 0; width: 28px; height: 28px; border-radius: 9999px; background: rgba(168,85,247,0.18); cursor: pointer; align-items: center; justify-content: center; z-index: 10;" onclick="clearPrompt()">
+                                <svg width="14" height="14" stroke="white" stroke-width="2" viewBox="0 0 24 24" fill="none"><path stroke-linecap="round" stroke-linejoin="round" d="M18 6L6 18M6 6l12 12"/></svg>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="mt-auto mb-1 w-full flex flex-col items-center">
+                    <h2 class="mb-2.5 text-[13px] font-medium text-white opacity-75 text-center uppercase tracking-wide">Формат результата</h2>
+                    <div class="format-selector">
+                        <div class="format-btn active" onclick="setFormat('portrait', this)">
+                            <div class="format-icon" style="width: 14px; height: 20px;"></div>
+                            Портрет
+                        </div>
+                        <div class="format-btn" onclick="setFormat('square', this)">
+                            <div class="format-icon" style="width: 18px; height: 18px;"></div>
+                            Квадрат
+                        </div>
+                        <div class="format-btn" onclick="setFormat('landscape', this)">
+                            <div class="format-icon" style="width: 22px; height: 14px;"></div>
+                            Пейзаж
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- РЕЖИМ 2: СПИСОК ШАБЛОНОВ -->
+            <div id="templates-list-container" style="display: none;" class="flex-1 flex flex-col">
+                <div id="templates-items-wrap" class="w-full">
+                    <div class="text-center text-white/50 text-xs py-10 font-light">Загрузка шаблонов...</div>
+                </div>
+            </div>
+
+            <!-- РЕЖИМ 3: ДЕТАЛЬНЫЙ ЭКРАН ВЫБРАННОГО ШАБЛОНА -->
+            <div id="template-detail-container" style="display: none;" class="flex-1 flex flex-col">
+                <div class="flex items-center gap-2.5 mb-3">
+                    <button onclick="backToTemplatesList()" class="px-3.5 py-1.5 rounded-full bg-white/10 border border-purple-400/30 text-xs font-medium text-white cursor-pointer">
+                        ◀ Все шаблоны
+                    </button>
+                    <div class="text-xs text-purple-300 font-semibold truncate" id="tpl-detail-label">Шаблон</div>
+                </div>
+
+                <div class="tpl-banner">
+                    <img id="tpl-detail-img" src="" alt="Шаблон">
+                    <div class="p-3.5">
+                        <div class="text-base font-bold text-white mb-1" id="tpl-detail-title">Название</div>
+                        <div class="text-xs text-white/65 leading-relaxed font-light" id="tpl-detail-desc">Описание</div>
+                    </div>
+                </div>
+
+                <div class="glass-card flex flex-col items-center text-center mb-3">
+                    <h2 class="mb-1 text-[14px] font-medium text-white">Ваша исходная фотография</h2>
+                    <div class="text-[11px] text-white/50 mb-2 font-light">Загрузите до 3 фото с чётким лицом</div>
+                    <div class="upload-row w-full justify-center" id="tpl-upload-row">
+                        <div id="tpl-add-photo-btn" class="upload-btn" onclick="document.getElementById('tpl-file-input').click()">
+                            <img src="/camera.png" class="w-8 h-8 opacity-80" alt="Add Photo" style="filter: brightness(0) invert(1);" onerror="this.style.display='none'">
+                        </div>
+                    </div>
+                    <input type="file" id="tpl-file-input" accept="image/*" multiple style="display:none" onchange="previewImage(event, true)">
+                </div>
+
+                <div class="mt-auto mb-1 w-full flex flex-col items-center">
+                    <h2 class="mb-2.5 text-[13px] font-medium text-white opacity-75 text-center uppercase tracking-wide">Формат результата</h2>
+                    <div class="format-selector">
+                        <div class="format-btn active" onclick="setFormat('portrait', this)">
+                            <div class="format-icon" style="width: 14px; height: 20px;"></div>
+                            Портрет
+                        </div>
+                        <div class="format-btn" onclick="setFormat('square', this)">
+                            <div class="format-icon" style="width: 18px; height: 18px;"></div>
+                            Квадрат
+                        </div>
+                        <div class="format-btn" onclick="setFormat('landscape', this)">
+                            <div class="format-icon" style="width: 22px; height: 14px;"></div>
+                            Пейзаж
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div id="bottom-gen-bar" style="position: absolute; bottom: 0; left: 0; right: 0; padding: 14px 16px; padding-bottom: calc(14px + env(safe-area-inset-bottom)); background: linear-gradient(to top, #07050D 45%, transparent); z-index: 999; pointer-events: none;">
+            <button id="main-gen-btn" class="main-btn" style="margin: 0; pointer-events: auto; transform: translateZ(0);" onclick="generateImage(false)">Сгенерировать (1 токен)</button>
+        </div>
+    </div>
+
+    <!-- ЭКРАН 2: ЗАГРУЗКА -->
+    <div id="screen-loading" class="screen">
+        <div class="header">
+            <div style="width: 42px;"></div>
+            <div class="balance-badge" style="visibility: hidden;">--</div>
+        </div>
+        <div class="content-area flex flex-col justify-start text-center pt-2">
+            <p class="text-[11px] mb-2 font-light opacity-0">Нажми на фото</p> 
+            
+            <div class="flex-1 flex flex-col justify-start text-center w-full">
+                <div id="loading-placeholder" class="w-full mb-6">
+                    <div class="matrix-bg"></div>
+                </div>
+                
+                <h2 class="text-[18px] font-bold text-white mb-2 tracking-wide">Генерируем изображение...</h2>
+                <p class="text-[12px] font-light text-white/60">Не закрывайте мини-приложение до конца генерации</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- ЭКРАН 3: РЕЗУЛЬТАТ -->
+    <div id="screen-result" class="screen">
+        <div class="header" style="justify-content: flex-start; gap: 16px;">
+            <div class="icon-btn" onclick="goBackFromResult()">
+                <img src="back.png" alt="Назад" onerror="this.src=''; this.alt='◀'; this.style.filter='none';">
+            </div>
+            <div class="header-right">
+                <div class="balance-badge" onclick="openTopupScreen('screen-result')">
+                    <tgs-player autoplay loop mode="normal" src="token.tgs" style="width: 18px; height: 18px;"></tgs-player>
+                    <span id="token-balance-res">--</span>
+                    <span style="color: #C084FC; font-weight: 700; margin-left: 2px;">+</span>
+                </div>
+                <div class="icon-btn" onclick="openProfileScreen('screen-result')">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="filter: none;">
+                        <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+                        <circle cx="12" cy="7" r="4"></circle>
+                    </svg>
+                </div>
+            </div>
+        </div>
+        
+        <div class="content-area flex flex-col justify-start text-center">
+            <p class="text-[11px] mb-2 font-light opacity-60">Нажми на фото, чтобы развернуть</p>
+            
+            <div style="position: relative; display: inline-block; width: 100%; touch-action: pan-y;" id="result-zoom-area">
+                <img id="result-image" class="w-full rounded-[20px] mb-6 shadow-[0_0_30px_rgba(139,92,246,0.22)] cursor-pointer object-cover" style="transition: transform 0.3s cubic-bezier(0.25, 1, 0.5, 1);" src="" onclick="openFullscreenModal()">
+                <div id="badge-4k-res" class="badge-4k" style="display:none;">4K</div>
+            </div>
+            
+            <button class="secondary-btn" id="btn-upscale" onclick="generateImage(true)">
+                <tgs-player autoplay loop mode="normal" src="token.tgs" style="width: 16px; height: 16px;"></tgs-player> Преобразовать в 4K (3 токена)
+            </button>
+            <button class="secondary-btn" onclick="sendToChat()">
+                <img src="downloads.png" class="w-5 h-5" style="filter: brightness(0) invert(1);" onerror="this.style.display='none'"> Скачать файлом
+            </button>
+            <button class="secondary-btn" onclick="generateImage(false)">
+                <img src="rotate.png" class="w-4 h-4" style="filter: brightness(0) invert(1);" onerror="this.style.display='none'"> Попробовать ещё раз (1 токен)
+            </button>
+
+            <div id="result-prompt-box" class="glass-card text-left mt-2 relative">
+                <div class="text-[10px] text-[#C084FC] font-bold mb-1 uppercase tracking-wider">Ваш промпт</div>
+                <div id="result-prompt-text" class="pr-12"></div>
+                <div class="absolute top-4 right-4 icon-btn" style="width: 36px; height: 36px; min-width: 36px; min-height: 36px;" onclick="copyPrompt()">
+                    <svg style="width: 16px; height: 16px; filter: none; stroke: white;" fill="none" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"></path></svg>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ЭКРАН 4: ИСТОРИЯ -->
+    <div id="screen-history" class="screen">
+        <div class="header" style="justify-content: flex-start; gap: 16px;">
+            <div class="icon-btn" onclick="switchScreen('screen-create')">
+                <img src="back.png" alt="Назад" onerror="this.src=''; this.alt='◀'; this.style.filter='none';">
+            </div>
+            <div class="font-medium text-lg">История</div>
+            <div class="header-right">
+                <div class="balance-badge" onclick="openTopupScreen('screen-history')">
+                    <tgs-player autoplay loop mode="normal" src="token.tgs" style="width: 18px; height: 18px;"></tgs-player>
+                    <span id="token-balance-hist">--</span>
+                    <span style="color: #C084FC; font-weight: 700; margin-left: 2px;">+</span>
+                </div>
+            </div>
+        </div>
+        <div id="history-list" class="content-area"></div>
+    </div>
+
+    <!-- ЭКРАН 5: ПРОФИЛЬ -->
+    <div id="screen-profile" class="screen">
+        <div class="header" style="justify-content: flex-start; gap: 16px;">
+            <div class="icon-btn" onclick="goBackFromProfile()">
+                <img src="back.png" alt="Назад" onerror="this.src=''; this.alt='◀'; this.style.filter='none';">
+            </div>
+            <div class="font-semibold text-lg">Мой профиль</div>
+        </div>
+
+        <div class="content-area">
+            <div class="glass-card flex items-center gap-4">
+                <div class="profile-avatar" id="profile-avatar-box">
+                    <span id="profile-avatar-letter">U</span>
+                </div>
+                <div class="flex-1 min-w-0">
+                    <div class="text-lg font-bold text-white truncate" id="profile-name">Загрузка...</div>
+                    <div class="text-xs text-slate-400 truncate mt-0.5" id="profile-username">@username</div>
+                </div>
+            </div>
+
+            <div class="glass-card">
+                <div class="text-xs font-semibold text-[#C084FC] uppercase tracking-wider mb-1.5">Ваш Telegram ID</div>
+                <div class="id-rectangle mb-2.5">
+                    <div class="font-mono text-base font-bold text-white tracking-wide" id="profile-id-value">--------</div>
+                    <button onclick="copyUserId()" class="copy-icon-btn" title="Скопировать ID">
+                        <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="#C084FC" stroke-width="2">
+                            <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+                            <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+                        </svg>
+                    </button>
+                </div>
+                <div class="text-[11px] text-white/60 leading-relaxed font-light">
+                    Для пополнения баланса банковской картой или через СБП на сайте вам понадобится ваш ID — скопируйте его одним нажатием.
+                </div>
+            </div>
+
+            <div class="glass-card space-y-3">
+                <div class="flex justify-between items-center pb-2.5 border-b border-white/5">
+                    <span class="text-sm text-white/70">Доступные токены</span>
+                    <span class="text-base font-bold text-white flex items-center gap-1.5">
+                        <tgs-player autoplay loop mode="normal" src="token.tgs" style="width: 18px; height: 18px;"></tgs-player>
+                        <span id="profile-tokens">--</span>
+                    </span>
+                </div>
+                <div class="flex justify-between items-center pb-2.5 border-b border-white/5">
+                    <span class="text-sm text-white/70">Последний купленный пакет</span>
+                    <span class="text-sm font-medium text-white" id="profile-last-pack">Нет</span>
+                </div>
+                <div class="flex justify-between items-center">
+                    <span class="text-sm text-white/70">Приглашено друзей</span>
+                    <span class="text-sm font-bold text-[#C084FC]" id="profile-referrals">0</span>
+                </div>
+            </div>
+
+            <button class="main-btn mt-1" onclick="openTopupScreen('screen-profile')">
+                <tgs-player autoplay loop mode="normal" src="token.tgs" style="width: 20px; height: 20px;"></tgs-player>
+                Пополнить баланс
+            </button>
+
+            <button class="secondary-btn" onclick="inviteFriend()">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#C084FC" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+                    <circle cx="8.5" cy="7" r="4"></circle>
+                    <line x1="20" y1="8" x2="20" y2="14"></line>
+                    <line x1="23" y1="11" x2="17" y2="11"></line>
+                </svg>
+                <span>Пригласить друга</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- ЭКРАН 6: БАЛАНС И СПОСОБЫ ПОПОЛНЕНИЯ -->
+    <div id="screen-topup" class="screen">
+        <div class="header" style="justify-content: flex-start; gap: 16px;">
+            <div class="icon-btn" onclick="goBackFromTopup()">
+                <img src="back.png" alt="Назад" onerror="this.src=''; this.alt='◀'; this.style.filter='none';">
+            </div>
+            <div class="font-semibold text-lg">Пополнение баланса</div>
+        </div>
+
+        <div class="content-area">
+            <div class="glass-card text-center py-6 relative overflow-hidden">
+                <div style="position: absolute; inset: 0; background: radial-gradient(circle at top, rgba(139, 92, 246, 0.25), transparent 70%); pointer-events: none;"></div>
+                <div class="text-xs text-white/60 uppercase tracking-wider mb-2">Ваш доступный баланс</div>
+                <div class="flex items-center justify-center gap-2.5 text-3xl font-extrabold text-white">
+                    <tgs-player autoplay loop mode="normal" src="token.tgs" style="width: 30px; height: 30px;"></tgs-player>
+                    <span id="topup-balance-val">--</span>
+                </div>
+                <div class="text-xs text-slate-400 mt-2 font-light">1 токен = 1 генерация изображения</div>
+            </div>
+
+            <div class="glass-card">
+                <div class="text-xs text-white/60 mb-2">Ваш ID для пополнения на сайте:</div>
+                <div class="id-rectangle">
+                    <span class="font-mono text-base font-bold text-white tracking-wide" id="topup-id-display">--------</span>
+                    <button onclick="copyUserId()" class="copy-icon-btn" title="Скопировать ID">
+                        <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="#C084FC" stroke-width="2">
+                            <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+                            <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+                        </svg>
+                    </button>
+                </div>
+            </div>
+
+            <div class="text-xs font-semibold text-white/70 uppercase tracking-wider mb-3 mt-1 px-1">Выберите способ оплаты</div>
+
+            <button id="pay-btn-card" class="pay-option-btn" onclick="selectPayMethod('card', this)">
+                <img src="/sbp.png" alt="СБП" class="pay-method-icon" onerror="this.style.display='none'">
+                <span>Оплатить картой / СБП</span>
+            </button>
+
+            <button id="pay-btn-stars" class="pay-option-btn" onclick="selectPayMethod('stars', this)">
+                <img src="/stars.png" alt="Stars" class="pay-method-icon" onerror="this.style.display='none'">
+                <span>Оплатить звёздами Telegram</span>
+            </button>
+
+            <button id="pay-btn-crypto" class="pay-option-btn" onclick="selectPayMethod('crypto', this)">
+                <img src="/cb.png" alt="Crypto" class="pay-method-icon" onerror="this.style.display='none'">
+                <span>Оплатить криптовалютой</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- ПОЛНОЭКРАННАЯ МОДАЛКА С ЗУМОМ -->
+    <div id="image-modal">
+        <div class="modal-header">
+            <div class="icon-btn" onclick="closeFullscreenModal()">
+                <img src="back.png" alt="Назад" onerror="this.src=''; this.alt='✕'; this.style.filter='none';">
+            </div>
+            <div class="icon-btn" onclick="sendToChatFromModal()">
+                <img src="downloads.png" alt="Download" onerror="this.style.display='none'">
+            </div>
+        </div>
+        <div class="zoom-container" id="zoom-area">
+            <img id="modal-full-image" src="" style="transition: transform 0.3s cubic-bezier(0.25, 1, 0.5, 1);">
+        </div>
+    </div>
+
+    <script>
+        const tg = window.Telegram ? window.Telegram.WebApp : null;
+
+        function applySafeAreaInsets() {
+            if (!tg) return;
+            try {
+                const topSafe = (tg.safeAreaInset && typeof tg.safeAreaInset.top === 'number') ? tg.safeAreaInset.top : 0;
+                const contentTopSafe = (tg.contentSafeAreaInset && typeof tg.contentSafeAreaInset.top === 'number') ? tg.contentSafeAreaInset.top : 0;
+                document.documentElement.style.setProperty('--safe-top', `${topSafe}px`);
+                document.documentElement.style.setProperty('--content-safe-top', `${contentTopSafe}px`);
+            } catch (e) {}
+        }
+
+        try {
+            if (tg) {
+                tg.ready();
+                tg.expand();
+                if (typeof tg.requestFullscreen === 'function') {
+                    try { tg.requestFullscreen(); } catch (err) {}
+                }
+                if (typeof tg.disableVerticalSwipes === 'function') {
+                    try { tg.disableVerticalSwipes(); } catch (err) {}
+                }
+                if (typeof tg.setHeaderColor === 'function') tg.setHeaderColor('#07050D'); 
+                if (typeof tg.setBackgroundColor === 'function') tg.setBackgroundColor('#07050D');
+                applySafeAreaInsets();
+                if (typeof tg.onEvent === 'function') {
+                    tg.onEvent('safeAreaChanged', applySafeAreaInsets);
+                    tg.onEvent('contentSafeAreaChanged', applySafeAreaInsets);
+                    tg.onEvent('fullscreenChanged', applySafeAreaInsets);
+                }
+            }
+        } catch (e) {
+            console.warn("TG styling warning:", e);
+        }
+
+        function tgAlert(msg) {
+            if (tg && typeof tg.showAlert === 'function') {
+                try { tg.showAlert(msg); return; } catch(e) {}
+            }
+            alert(msg);
+        }
+
+        function tgHaptic(type, val) {
+            try {
+                if (tg && tg.HapticFeedback) {
+                    if (type === 'impact') tg.HapticFeedback.impactOccurred(val || 'medium');
+                    else if (type === 'notification') tg.HapticFeedback.notificationOccurred(val || 'success');
+                    else if (type === 'selection') tg.HapticFeedback.selectionChanged();
+                }
+            } catch(e) {}
+        }
+        
+        let currentSourceMode = 'text'; // 'text' | 'template'
+        let currentFormat = 'portrait';
+        let base64Images = [];
+        let tplBase64Images = [];
+        let selectedTemplate = null;
+        let currentResultUrl = null;
+        let currentPromptForDisplay = "";
+        let openedFrom = 'create';
+        let prevScreenBeforeProfile = 'screen-create';
+        let prevScreenBeforeTopup = 'screen-create';
+        let selectedPayMethod = null;
+        
+        const urlParams = new URLSearchParams(window.location.search);
+        let userId = urlParams.get('user_id') || (tg && tg.initDataUnsafe && tg.initDataUnsafe.user ? tg.initDataUnsafe.user.id : null);
+        
+        if (!userId && tg && tg.initData) {
+            const initDataParams = new URLSearchParams(tg.initData);
+            if (initDataParams.get('user')) {
+                try { userId = JSON.parse(initDataParams.get('user')).id; } catch(e) {}
+            }
+        }
+
+        // Адрес сервера бота (можно передать через ?api_url=... или использовать текущий origin)
+        const API_URL = (urlParams.get('api_url') || window.location.origin).replace(/\/+$/, '');
+        // Ссылка на сайт оплаты (подставь свою ссылку на бесплатный домен с index.html или передай ?pay_url=...)
+        let PAY_SITE_URL = (urlParams.get('pay_url') || `${API_URL}/pay`).replace(/\/+$/, '');
+
+        function getAuthHeaders(extra = {}) {
+            const headers = {
+                'ngrok-skip-browser-warning': 'true',
+                ...extra
+            };
+            if (tg && tg.initData) {
+                headers['X-Telegram-Init-Data'] = tg.initData;
+            }
+            return headers;
+        }
+
+        function setSourceMode(mode) {
+            currentSourceMode = mode;
+            const sw = document.getElementById('source-mode-switch');
+            const btnText = document.getElementById('tab-text-btn');
+            const btnTpl = document.getElementById('tab-tpl-btn');
+            const textBlock = document.getElementById('text-mode-container');
+            const listBlock = document.getElementById('templates-list-container');
+            const detailBlock = document.getElementById('template-detail-container');
+            const bottomBar = document.getElementById('bottom-gen-bar');
+
+            if (mode === 'text') {
+                sw.setAttribute('data-active', '0');
+                btnText.classList.add('active');
+                btnTpl.classList.remove('active');
+                textBlock.style.display = 'flex';
+                listBlock.style.display = 'none';
+                detailBlock.style.display = 'none';
+                selectedTemplate = null;
+                bottomBar.style.display = 'block';
+                document.getElementById('main-gen-btn').innerText = 'Сгенерировать (1 токен)';
+            } else {
+                sw.setAttribute('data-active', '1');
+                btnTpl.classList.add('active');
+                btnText.classList.remove('active');
+                textBlock.style.display = 'none';
+                if (selectedTemplate) {
+                    listBlock.style.display = 'none';
+                    detailBlock.style.display = 'flex';
+                    bottomBar.style.display = 'block';
+                } else {
+                    detailBlock.style.display = 'none';
+                    listBlock.style.display = 'flex';
+                    bottomBar.style.display = 'none';
+                    loadTemplates();
+                }
+            }
+            tgHaptic('selection');
+        }
+
+        async function loadTemplates() {
+            const wrap = document.getElementById('templates-items-wrap');
+            wrap.innerHTML = '<div class="text-center text-white/50 text-xs py-10 font-light">Загрузка шаблонов...</div>';
+            try {
+                const res = await fetch(`${API_URL}/api/templates`, { headers: getAuthHeaders() });
+                const data = await res.json();
+                const list = data.templates || [];
+                if (list.length === 0) {
+                    wrap.innerHTML = '<div class="text-center text-white/50 text-xs py-10 font-light">Шаблонов пока нет</div>';
+                    return;
+                }
+                wrap.innerHTML = '';
+                list.forEach(tpl => {
+                    const card = document.createElement('div');
+                    card.className = 'tpl-card';
+                    card.onclick = () => openTemplateDetail(tpl);
+                    card.innerHTML = `
+                        <img src="${tpl.image_url}" class="tpl-avatar" alt="${tpl.name}" onerror="this.style.display='none'">
+                        <div class="tpl-info">
+                            <div class="tpl-title">${tpl.name}</div>
+                            <div class="tpl-desc">${tpl.description || ''}</div>
+                        </div>
+                        <div class="px-2.5 py-1 rounded-full bg-purple-500/20 border border-purple-400/35 text-xs font-bold text-purple-200 flex-shrink-0">
+                            ${tpl.price || 1} 💎
+                        </div>
+                    `;
+                    wrap.appendChild(card);
+                });
+            } catch (e) {
+                wrap.innerHTML = '<div class="text-center text-red-400 text-xs py-10 font-light">Не удалось загрузить шаблоны</div>';
+            }
+        }
+
+        function openTemplateDetail(tpl) {
+            selectedTemplate = tpl;
+            tplBase64Images = [];
+            renderUploadRow(true);
+            document.getElementById('tpl-detail-img').src = tpl.image_url;
+            document.getElementById('tpl-detail-title').innerText = tpl.name;
+            document.getElementById('tpl-detail-desc').innerText = tpl.description || '';
+            document.getElementById('tpl-detail-label').innerText = tpl.name;
+
+            document.getElementById('templates-list-container').style.display = 'none';
+            document.getElementById('template-detail-container').style.display = 'flex';
+            document.getElementById('bottom-gen-bar').style.display = 'block';
+            document.getElementById('main-gen-btn').innerText = `Сгенерировать (${tpl.price || 1} токен.)`;
+            tgHaptic('selection');
+        }
+
+        function backToTemplatesList() {
+            selectedTemplate = null;
+            document.getElementById('template-detail-container').style.display = 'none';
+            document.getElementById('templates-list-container').style.display = 'flex';
+            document.getElementById('bottom-gen-bar').style.display = 'none';
+            loadTemplates();
+        }
+
+        const promptInputEl = document.getElementById('prompt-input');
+        const clearBtnEl = document.getElementById('clear-prompt-btn');
+
+        if (promptInputEl && clearBtnEl) {
+            promptInputEl.addEventListener('input', () => {
+                if (promptInputEl.value.length > 0) {
+                    clearBtnEl.style.display = 'flex';
+                } else {
+                    clearBtnEl.style.display = 'none';
+                }
+            });
+        }
+
+        function clearPrompt() {
+            if (promptInputEl) promptInputEl.value = '';
+            if (clearBtnEl) clearBtnEl.style.display = 'none';
+            if (promptInputEl) promptInputEl.focus();
+        }
+
+        document.addEventListener('click', (e) => {
+            if(e.target && e.target.tagName !== 'TEXTAREA' && e.target.tagName !== 'INPUT' && !e.target.closest('.keyboard') && e.target.id !== 'clear-prompt-btn') {
+                if (document.activeElement && typeof document.activeElement.blur === 'function') {
+                    document.activeElement.blur();
+                }
+            }
+        });
+
+        async function fetchBalance() {
+            if(!userId) return;
+            try {
+                const res = await fetch(`${API_URL}/api/balance?user_id=${userId}`, { headers: getAuthHeaders() });
+                const data = await res.json();
+                const bal = (data && data.tokens !== undefined) ? data.tokens : '--';
+                ['token-balance', 'token-balance-res', 'token-balance-hist', 'topup-balance-val', 'profile-tokens'].forEach(id => {
+                    const el = document.getElementById(id);
+                    if (el) el.innerText = bal;
+                });
+            } catch(e) {
+                console.warn("fetchBalance error:", e);
+            }
+        }
+
+        function setAvatarImage(avatarBox, url, fallbackLetter) {
+            if (!url) {
+                avatarBox.innerHTML = `<span>${fallbackLetter}</span>`;
+                return;
+            }
+            const img = document.createElement('img');
+            img.src = url;
+            img.alt = 'Avatar';
+            img.onerror = () => {
+                avatarBox.innerHTML = `<span>${fallbackLetter}</span>`;
+            };
+            avatarBox.innerHTML = '';
+            avatarBox.appendChild(img);
+        }
+
+        async function loadProfileData() {
+            if (!userId) return;
+            document.getElementById('profile-id-value').innerText = userId;
+            document.getElementById('topup-id-display').innerText = userId;
+
+            const tgUser = tg && tg.initDataUnsafe ? tg.initDataUnsafe.user : null;
+            const avatarBox = document.getElementById('profile-avatar-box');
+
+            if (tgUser) {
+                const fullName = [tgUser.first_name, tgUser.last_name].filter(Boolean).join(' ') || 'Пользователь';
+                document.getElementById('profile-name').innerText = fullName;
+                document.getElementById('profile-username').innerText = tgUser.username ? `@${tgUser.username}` : `ID: ${userId}`;
+                const letter = fullName.charAt(0).toUpperCase();
+                if (tgUser.photo_url) {
+                    setAvatarImage(avatarBox, tgUser.photo_url, letter);
+                } else {
+                    setAvatarImage(avatarBox, `${API_URL}/api/avatar?user_id=${userId}`, letter);
+                }
+            }
+
+            try {
+                const res = await fetch(`${API_URL}/api/profile?user_id=${userId}`, { headers: getAuthHeaders() });
+                const data = await res.json();
+                if (!data.error) {
+                    if (data.pay_app_url && data.pay_app_url !== 'https://example.com') {
+                        PAY_SITE_URL = data.pay_app_url.replace(/\/+$/, '');
+                    }
+                    if (!tgUser && data.first_name) {
+                        document.getElementById('profile-name').innerText = data.first_name;
+                        document.getElementById('profile-username').innerText = data.username ? `@${data.username}` : `ID: ${userId}`;
+                        const letter = data.first_name.charAt(0).toUpperCase();
+                        setAvatarImage(avatarBox, data.avatar_url || `${API_URL}/api/avatar?user_id=${userId}`, letter);
+                    } else if (tgUser && !tgUser.photo_url && data.avatar_url) {
+                        const letter = (document.getElementById('profile-name').innerText || 'U').charAt(0).toUpperCase();
+                        setAvatarImage(avatarBox, data.avatar_url, letter);
+                    }
+                    document.getElementById('profile-tokens').innerText = data.tokens;
+                    document.getElementById('profile-last-pack').innerText = data.last_package || 'Нет';
+                    document.getElementById('profile-referrals').innerText = data.referrals ?? 0;
+                }
+            } catch (e) {
+                console.warn("loadProfileData error:", e);
+            }
+        }
+
+        function switchScreen(id) {
+            document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+            document.getElementById(id).classList.add('active');
+            if(id === 'screen-create' || id === 'screen-result' || id === 'screen-topup') fetchBalance();
+        }
+
+        function openProfileScreen(fromScreen) {
+            prevScreenBeforeProfile = fromScreen || 'screen-create';
+            tgHaptic('selection');
+            switchScreen('screen-profile');
+            loadProfileData();
+        }
+
+        function goBackFromProfile() {
+            switchScreen(prevScreenBeforeProfile || 'screen-create');
+        }
+
+        function openTopupScreen(fromScreen) {
+            prevScreenBeforeTopup = fromScreen || 'screen-create';
+            if (userId) {
+                document.getElementById('topup-id-display').innerText = userId;
+            }
+            document.querySelectorAll('.pay-option-btn').forEach(b => b.classList.remove('selected'));
+            selectedPayMethod = null;
+            tgHaptic('selection');
+            switchScreen('screen-topup');
+            fetchBalance();
+        }
+
+        function goBackFromTopup() {
+            switchScreen(prevScreenBeforeTopup || 'screen-create');
+        }
+
+        function copyUserId() {
+            if (!userId) return;
+            const textToCopy = String(userId);
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(textToCopy).then(() => {
+                    showLiquidToast("Ваш ID скопирован!");
+                }).catch(() => fallbackCopy(textToCopy));
+            } else {
+                fallbackCopy(textToCopy);
+            }
+        }
+
+        function fallbackCopy(str) {
+            const ta = document.createElement('textarea');
+            ta.value = str;
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand('copy');
+            document.body.removeChild(ta);
+            showLiquidToast("Ваш ID скопирован!");
+        }
+
+        function inviteFriend() {
+            tgHaptic('impact', 'medium');
+            const refParam = userId ? `?start=${userId}` : '';
+            const shareUrl = `https://t.me/share/url?url=${encodeURIComponent('https://t.me/' + refParam)}&text=${encodeURIComponent('Переходи, сгенерируй фотографию своей мечты!')}`;
+            if (tg && typeof tg.openTelegramLink === 'function') {
+                tg.openTelegramLink(shareUrl);
+            } else {
+                window.open(shareUrl, '_blank');
+            }
+        }
+
+        function selectPayMethod(method, btnEl) {
+            selectedPayMethod = method;
+            document.querySelectorAll('.pay-option-btn').forEach(b => b.classList.remove('selected'));
+            if (btnEl) btnEl.classList.add('selected');
+            tgHaptic('selection');
+
+            const modal = document.getElementById('pay-confirm-modal');
+            const iconEl = document.getElementById('pay-modal-icon');
+            const titleEl = document.getElementById('pay-modal-title');
+            const descEl = document.getElementById('pay-modal-desc');
+            const confirmBtn = document.getElementById('pay-modal-confirm-btn');
+
+            if (method === 'stars') {
+                iconEl.src = '/stars.png';
+                titleEl.innerText = 'Пополнение звёздами Telegram';
+                descEl.innerText = 'Для пополнения баланса звёздами Telegram мини-приложение закроется, и в чате бота откроется меню с выбором пакетов для оплаты.';
+                confirmBtn.innerText = 'Перейти';
+            } else if (method === 'crypto') {
+                iconEl.src = '/cb.png';
+                titleEl.innerText = 'Пополнение криптовалютой';
+                descEl.innerText = 'Для пополнения баланса криптовалютой мини-приложение закроется, и в чате бота откроется меню оплаты в криптовалюте.';
+                confirmBtn.innerText = 'Перейти';
+            } else if (method === 'card') {
+                iconEl.src = '/sbp.png';
+                titleEl.innerText = 'Оплата картой / СБП на сайте';
+                const idHint = userId
+                    ? `Ваш Telegram ID (${userId}) подставится на сайте автоматически. Если поле ID окажется пустым — скопируйте его в профиле и вставьте вручную.`
+                    : 'На сайте оплаты потребуется указать ваш Telegram ID — если он не подставится автоматически, скопируйте его в профиле и вставьте в поле на странице.';
+                descEl.innerText = `Для оплаты банковской картой или через СБП вы перейдёте на страницу пополнения баланса. ${idHint}`;
+                confirmBtn.innerText = 'Перейти';
+            }
+
+            modal.classList.add('active');
+        }
+
+        function closePayConfirmModal(e) {
+            if (e && e.target !== e.currentTarget) return;
+            document.getElementById('pay-confirm-modal').classList.remove('active');
+        }
+
+        async function confirmSelectedPayment() {
+            const method = selectedPayMethod;
+            closePayConfirmModal();
+            if (method === 'card') {
+                openExternalPaySite();
+            } else if (method === 'stars') {
+                await triggerStarsInBot();
+            } else if (method === 'crypto') {
+                await triggerCryptoInBot();
+            }
+        }
+
+        function openExternalPaySite() {
+            tgHaptic('impact', 'medium');
+            const payUrl = `${PAY_SITE_URL}/?user_id=${userId || ''}`;
+            if (tg && typeof tg.openLink === 'function') {
+                tg.openLink(payUrl);
+            } else {
+                window.open(payUrl, '_blank');
+            }
+        }
+
+        async function triggerStarsInBot() {
+            if (!userId) {
+                tgAlert("Не удалось определить ваш ID. Откройте приложение из бота.");
+                return;
+            }
+            tgHaptic('impact', 'medium');
+            try {
+                const res = await fetch(`${API_URL}/api/send_stars_menu`, {
+                    method: 'POST',
+                    headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
+                    body: JSON.stringify({ user_id: userId })
+                });
+                const data = await res.json();
+                if (data.status === 'ok') {
+                    showLiquidToast("Меню оплаты звёздами отправлено в бот!");
+                    setTimeout(() => {
+                        if (tg && typeof tg.close === 'function') tg.close();
+                    }, 700);
+                } else {
+                    tgAlert(data.error || "Ошибка отправки меню звёзд в бот");
+                }
+            } catch (e) {
+                tgAlert("Ошибка соединения с сервером");
+            }
+        }
+
+        async function triggerCryptoInBot() {
+            if (!userId) {
+                tgAlert("Не удалось определить ваш ID. Откройте приложение из бота.");
+                return;
+            }
+            tgHaptic('impact', 'medium');
+            try {
+                const res = await fetch(`${API_URL}/api/send_crypto_menu`, {
+                    method: 'POST',
+                    headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
+                    body: JSON.stringify({ user_id: userId })
+                });
+                const data = await res.json();
+                if (data.status === 'ok') {
+                    showLiquidToast("Меню оплаты криптовалютой отправлено в бот!");
+                    setTimeout(() => {
+                        if (tg && typeof tg.close === 'function') tg.close();
+                    }, 700);
+                } else {
+                    tgAlert(data.error || "Оплата криптовалютой временно недоступна");
+                }
+            } catch (e) {
+                tgAlert("Оплата криптовалютой временно недоступна");
+            }
+        }
+
+        function goBackFromResult() {
+            if (openedFrom === 'history') {
+                switchScreen('screen-history');
+            } else {
+                switchScreen('screen-create');
+            }
+        }
+
+        function setFormat(format, element) {
+            currentFormat = format;
+            const parent = element.parentElement;
+            if (parent) {
+                parent.querySelectorAll('.format-btn').forEach(btn => btn.classList.remove('active'));
+            }
+            element.classList.add('active');
+            tgHaptic('selection');
+        }
+
+        function previewImage(event, isTpl = false) {
+            const files = event.target.files;
+            if (!files) return;
+            const targetArr = isTpl ? tplBase64Images : base64Images;
+
+            for (let i = 0; i < files.length; i++) {
+                if (targetArr.length >= 3) {
+                    tgAlert("Максимум 3 фотографии.");
+                    break;
+                }
+                if (files[i].size > 10 * 1024 * 1024) {
+                    tgAlert("Файл " + files[i].name + " слишком большой. Максимум 10 МБ.");
+                    continue;
+                }
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    targetArr.push(e.target.result);
+                    renderUploadRow(isTpl);
+                }
+                reader.readAsDataURL(files[i]);
+            }
+            event.target.value = "";
+        }
+
+        function removeImage(index, isTpl = false) {
+            if (isTpl) {
+                tplBase64Images.splice(index, 1);
+            } else {
+                base64Images.splice(index, 1);
+            }
+            renderUploadRow(isTpl);
+        }
+
+        function renderUploadRow(isTpl = false) {
+            const row = document.getElementById(isTpl ? 'tpl-upload-row' : 'upload-row');
+            const addBtn = document.getElementById(isTpl ? 'tpl-add-photo-btn' : 'add-photo-btn');
+            const arr = isTpl ? tplBase64Images : base64Images;
+
+            row.querySelectorAll('.img-thumb').forEach(el => el.remove());
+
+            arr.forEach((b64, index) => {
+                const thumb = document.createElement('div');
+                thumb.className = 'img-thumb';
+                thumb.innerHTML = `
+                    <img src="${b64}">
+                    <div class="del-btn" onclick="removeImage(${index}, ${isTpl})">✕</div>
+                `;
+                row.insertBefore(thumb, addBtn);
+            });
+
+            if (arr.length >= 3) addBtn.style.display = 'none';
+            else addBtn.style.display = 'flex';
+        }
+
+        function showLiquidToast(text) {
+            const toast = document.getElementById('toast-msg');
+            toast.innerText = text;
+            toast.classList.add('show');
+            tgHaptic('notification', 'success');
+            setTimeout(() => { toast.classList.remove('show'); }, 2500);
+        }
+
+        function copyPrompt() {
+            if(!currentPromptForDisplay) return;
+            navigator.clipboard.writeText(currentPromptForDisplay).then(() => {
+                showLiquidToast("Промпт скопирован!");
+            }).catch(() => {
+                fallbackCopy(currentPromptForDisplay);
+            });
+        }
+
+        async function generateImage(isUpscale = false) {
+            if(!userId) { tgAlert("Ошибка: невозможно получить ID пользователя."); return; }
+
+            const isTplFlow = (!isUpscale && currentSourceMode === 'template' && selectedTemplate);
+            const activeImages = isTplFlow ? tplBase64Images : base64Images;
+            const prompt = isTplFlow ? selectedTemplate.prompt : document.getElementById('prompt-input').value;
+
+            if (!isUpscale && isTplFlow && activeImages.length === 0) {
+                tgAlert("Загрузите хотя бы одно фото для генерации по шаблону!");
+                return;
+            }
+            if (!isUpscale && !isTplFlow && !prompt && activeImages.length === 0) { 
+                tgAlert("Введите описание или загрузите фото!"); 
+                return; 
+            }
+            
+            tgHaptic('impact', 'heavy');
+            
+            const ph = document.getElementById('loading-placeholder');
+            if(currentFormat === 'portrait') ph.style.aspectRatio = '9/16';
+            else if(currentFormat === 'square') ph.style.aspectRatio = '1/1';
+            else ph.style.aspectRatio = '16/9';
+            
+            switchScreen('screen-loading');
+
+            try {
+                let endpoint = isUpscale ? '/api/upscale' : '/api/generate';
+                let firstImage = activeImages.length > 0 ? activeImages[0] : "";
+                
+                let bodyData = isUpscale 
+                    ? { user_id: userId, image_url: currentResultUrl } 
+                    : {
+                        user_id: userId,
+                        prompt: prompt,
+                        image_b64: firstImage,
+                        images_b64: activeImages,
+                        format: currentFormat,
+                        tpl_id: isTplFlow ? selectedTemplate.id : null
+                    };
+
+                const res = await fetch(`${API_URL}${endpoint}`, {
+                    method: 'POST',
+                    headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
+                    body: JSON.stringify(bodyData)
+                });
+                const data = await res.json();
+                
+                if(data.error) { 
+                    tgAlert(data.error); 
+                    switchScreen(isUpscale ? 'screen-result' : 'screen-create'); 
+                    return; 
+                }
+
+                currentResultUrl = data.image_url;
+                document.getElementById('result-image').src = currentResultUrl;
+                
+                currentPromptForDisplay = prompt;
+                if(currentPromptForDisplay) {
+                    document.getElementById('result-prompt-box').style.display = 'block';
+                    document.getElementById('result-prompt-text').innerText = currentPromptForDisplay;
+                } else {
+                    document.getElementById('result-prompt-box').style.display = 'none';
+                }
+                
+                if(isUpscale) {
+                    document.getElementById('btn-upscale').style.display = 'none';
+                    document.getElementById('badge-4k-res').style.display = 'block';
+                } else {
+                    document.getElementById('btn-upscale').style.display = 'flex';
+                    document.getElementById('badge-4k-res').style.display = 'none';
+                }
+                
+                openedFrom = 'create';
+                switchScreen('screen-result');
+                fetchBalance();
+                tgHaptic('notification', 'success');
+            } catch (e) {
+                tgAlert("⚠️ Ошибка: проверьте интернет или попробуйте другое фото.");
+                switchScreen('screen-create');
+            }
+        }
+
+        async function sendToChat() {
+            if(!userId) return;
+            tgHaptic('selection');
+            const res = await fetch(`${API_URL}/api/send_file`, {
+                method: 'POST',
+                headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
+                body: JSON.stringify({ user_id: userId, image_url: currentResultUrl })
+            });
+            const data = await res.json();
+            if(data.error) { tgAlert("❌ Ошибка отправки файла."); } 
+            else { showLiquidToast("Ваше фото отправлено файлом в бота"); }
+        }
+
+        function sendToChatFromModal() {
+            sendToChat();
+            setTimeout(closeFullscreenModal, 2000);
+        }
+
+        function makePinchZoomable(containerId, imgId, canCloseOnPinchOut = false) {
+            const container = document.getElementById(containerId);
+            const img = document.getElementById(imgId);
+            if (!container || !img) return;
+            let initDist = 0;
+            let scale = 1;
+
+            container.addEventListener('touchstart', (e) => {
+                if(e.touches.length === 2) {
+                    img.style.transition = 'none'; 
+                    initDist = Math.hypot(e.touches[0].pageX - e.touches[1].pageX, e.touches[0].pageY - e.touches[1].pageY);
+                }
+            });
+
+            container.addEventListener('touchmove', (e) => {
+                if(e.touches.length === 2) {
+                    e.preventDefault(); 
+                    let currDist = Math.hypot(e.touches[0].pageX - e.touches[1].pageX, e.touches[0].pageY - e.touches[1].pageY);
+                    scale = currDist / initDist;
+                    img.style.transform = `scale(${scale})`;
+                }
+            }, {passive: false});
+
+            container.addEventListener('touchend', (e) => {
+                if(e.touches.length < 2) {
+                    img.style.transition = 'transform 0.3s cubic-bezier(0.25, 1, 0.5, 1)'; 
+                    if(scale < 0.8 && canCloseOnPinchOut) {
+                        closeFullscreenModal(); 
+                    } else {
+                        scale = 1; 
+                        img.style.transform = `scale(1)`;
+                    }
+                }
+            });
+        }
+
+        makePinchZoomable('zoom-area', 'modal-full-image', true);
+        makePinchZoomable('result-zoom-area', 'result-image', false);
+
+        function openFullscreenModal() {
+            document.getElementById('image-modal').style.display = 'flex';
+            document.getElementById('modal-full-image').src = currentResultUrl;
+        }
+
+        function closeFullscreenModal() {
+            document.getElementById('image-modal').style.display = 'none';
+            document.getElementById('modal-full-image').style.transform = `scale(1)`;
+        }
+
+        async function loadHistory() {
+            if(!userId) {
+                tgAlert("Ваш ID не определен. Перезапустите бота.");
+                return;
+            }
+            const list = document.getElementById('history-list');
+            list.innerHTML = '<div class="text-center text-slate-400 mt-10 font-light">Загрузка...</div>';
+            try {
+                const res = await fetch(`${API_URL}/api/history?user_id=${userId}`, { headers: getAuthHeaders() });
+                const data = await res.json();
+                if(data.history.length === 0) { list.innerHTML = '<div class="text-center text-slate-500 mt-10 font-light">История пуста</div>'; return; }
+                list.innerHTML = '';
+                data.history.forEach(item => {
+                    const el = document.createElement('div');
+                    el.className = 'history-item cursor-pointer';
+                    el.onclick = () => {
+                        currentResultUrl = item.image_url;
+                        document.getElementById('result-image').src = currentResultUrl;
+                        
+                        currentPromptForDisplay = item.prompt;
+                        if(currentPromptForDisplay && currentPromptForDisplay !== 'Генерация по фото') {
+                            document.getElementById('result-prompt-box').style.display = 'block';
+                            document.getElementById('result-prompt-text').innerText = currentPromptForDisplay;
+                        } else {
+                            document.getElementById('result-prompt-box').style.display = 'none';
+                        }
+
+                        if(item.is_4k) {
+                            document.getElementById('btn-upscale').style.display = 'none';
+                            document.getElementById('badge-4k-res').style.display = 'block';
+                        } else {
+                            document.getElementById('btn-upscale').style.display = 'flex';
+                            document.getElementById('badge-4k-res').style.display = 'none';
+                        }
+                        
+                        openedFrom = 'history';
+                        switchScreen('screen-result');
+                    };
+                    let badge = item.is_4k ? `<span class="badge-4k">4K</span>` : '';
+                    let displayPrompt = item.prompt || 'Генерация по фото';
+                    el.innerHTML = `
+                        <div style="position:relative;">
+                            <img src="${item.image_url}" class="history-img">
+                            ${badge}
+                        </div>
+                        <div class="history-info">
+                            <div class="text-[10px] text-[#C084FC] font-medium mb-1">${item.format.toUpperCase()}</div>
+                            <div class="history-prompt">${displayPrompt}</div>
+                            <div class="text-[10px] text-slate-400 mt-1">${item.date}</div>
+                        </div>`;
+                    list.appendChild(el);
+                });
+            } catch (e) {
+                list.innerHTML = '<div class="text-center text-red-500 mt-10 font-light">Ошибка загрузки</div>';
+            }
+        }
+
+        // Автоматическое открытие нужной вкладки (например ?tab=topup при нажатии "Оплатить другим способом" в боте)
+        function initRoute() {
+            fetchBalance();
+            const tab = urlParams.get('tab') || urlParams.get('screen');
+            if (tab === 'topup') {
+                openTopupScreen('screen-create');
+            } else if (tab === 'profile') {
+                openProfileScreen('screen-create');
+            }
+        }
+
+        initRoute();
+    </script>
+</body>
+</html>
